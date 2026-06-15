@@ -8,8 +8,8 @@
 body{
     margin:0;
     overflow:hidden;
-    font-family:Arial,sans-serif;
-    background:#f0f4f8;
+    font-family:Arial;
+    background:#eef2ff;
 }
 
 #panel{
@@ -20,8 +20,8 @@ body{
     background:white;
     padding:20px;
     border-radius:20px;
-    box-shadow:0 5px 20px rgba(0,0,0,0.15);
     width:300px;
+    box-shadow:0 5px 20px rgba(0,0,0,0.2);
 }
 
 #counter{
@@ -36,9 +36,10 @@ body{
     color:red;
 }
 
-#msg{
-    margin-top:10px;
+#debug{
     font-size:12px;
+    color:#666;
+    margin-top:10px;
 }
 </style>
 </head>
@@ -47,27 +48,21 @@ body{
 
 <div id="panel">
 
-<h2>ESP32 Firebase Dashboard</h2>
+<h2>ESP32 Dashboard</h2>
 
-<p>Current Number</p>
+<p>Counter</p>
 <div id="counter">0</div>
 
 <p>Fan Status</p>
 <div id="status">OFF</div>
 
-<div id="msg">Loading...</div>
+<div id="debug">Loading...</div>
 
 </div>
 
-<!-- THREE JS -->
-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-
-<!-- FIREBASE -->
 
 <script type="module">
 
@@ -81,7 +76,7 @@ onValue
 }
 from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-/* FIREBASE CONFIG */
+/* FIREBASE */
 
 const firebaseConfig = {
 
@@ -104,13 +99,12 @@ appId: "1:52457468189:web:a6dbde562a9641837c31f4"
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
-/* SCENE */
+/* THREE JS */
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xeaf2ff);
 
-const camera =
-new THREE.PerspectiveCamera(
+const camera = new THREE.PerspectiveCamera(
 45,
 window.innerWidth/window.innerHeight,
 0.1,
@@ -119,8 +113,7 @@ window.innerWidth/window.innerHeight,
 
 camera.position.set(0,5,15);
 
-const renderer =
-new THREE.WebGLRenderer({
+const renderer = new THREE.WebGLRenderer({
 antialias:true
 });
 
@@ -129,11 +122,7 @@ window.innerWidth,
 window.innerHeight
 );
 
-document.body.appendChild(
-renderer.domElement
-);
-
-/* CONTROLS */
+document.body.appendChild(renderer.domElement);
 
 const controls =
 new THREE.OrbitControls(
@@ -141,28 +130,30 @@ camera,
 renderer.domElement
 );
 
+controls.enableDamping = true;
+
 /* LIGHTS */
 
 scene.add(
 new THREE.AmbientLight(
 0xffffff,
-2
+3
 )
 );
 
-const light =
+const dir =
 new THREE.DirectionalLight(
 0xffffff,
-2
+3
 );
 
-light.position.set(
+dir.position.set(
 10,
-10,
+20,
 10
 );
 
-scene.add(light);
+scene.add(dir);
 
 /* GRID */
 
@@ -179,6 +170,20 @@ new THREE.AxesHelper(
 )
 );
 
+/* RED TEST CUBE */
+
+const cube =
+new THREE.Mesh(
+new THREE.BoxGeometry(1,1,1),
+new THREE.MeshBasicMaterial({
+color:0xff0000
+})
+);
+
+cube.position.set(0,1,0);
+
+scene.add(cube);
+
 /* MODEL */
 
 const loader =
@@ -193,13 +198,17 @@ loader.load(
 
 function(gltf){
 
-document.getElementById("msg").innerHTML =
-"3D Model Loaded";
+document.getElementById(
+"debug"
+).innerHTML =
+"Model Loaded";
 
 const model =
 gltf.scene;
 
-/* CENTER MODEL */
+scene.add(model);
+
+/* AUTO CENTER */
 
 const box =
 new THREE.Box3()
@@ -210,7 +219,9 @@ box.getCenter(
 new THREE.Vector3()
 );
 
-model.position.sub(center);
+model.position.x -= center.x;
+model.position.y -= center.y;
+model.position.z -= center.z;
 
 /* AUTO SCALE */
 
@@ -227,7 +238,7 @@ size.z
 );
 
 const scale =
-5/maxDim;
+10/maxDim;
 
 model.scale.set(
 scale,
@@ -235,9 +246,9 @@ scale,
 scale
 );
 
-scene.add(model);
+/* MOVE ABOVE GRID */
 
-console.log("MODEL LOADED");
+model.position.y += 2;
 
 console.log(
 "Animations:",
@@ -246,17 +257,17 @@ gltf.animations.length
 
 if(gltf.animations.length > 0)
 {
-mixer =
-new THREE.AnimationMixer(
-model
-);
+    mixer =
+    new THREE.AnimationMixer(
+        model
+    );
 
-fanAction =
-mixer.clipAction(
-gltf.animations[0]
-);
+    fanAction =
+    mixer.clipAction(
+        gltf.animations[0]
+    );
 
-fanAction.stop();
+    fanAction.stop();
 }
 
 },
@@ -265,13 +276,12 @@ undefined,
 
 function(error){
 
-console.error(
-"MODEL ERROR",
-error
-);
+console.error(error);
 
-document.getElementById("msg").innerHTML =
-"Model Failed To Load";
+document.getElementById(
+"debug"
+).innerHTML =
+"GLB Load Failed";
 
 }
 
@@ -286,60 +296,58 @@ ref(db,"counter"),
 const data =
 snapshot.val();
 
-if(!data)
-return;
+if(!data) return;
 
 document.getElementById(
 "counter"
-).innerHTML =
+).innerText =
 data.value;
 
 if(data.fanStatus == 1)
 {
-document.getElementById(
-"status"
-).innerHTML =
-"ON";
+    document.getElementById(
+    "status"
+    ).innerText =
+    "ON";
 
-document.getElementById(
-"status"
-).style.color =
-"green";
+    document.getElementById(
+    "status"
+    ).style.color =
+    "green";
 
-if(fanAction)
-{
-fanAction.reset();
-fanAction.play();
-}
+    if(fanAction)
+    {
+        fanAction.reset();
+        fanAction.play();
+    }
 }
 else
 {
-document.getElementById(
-"status"
-).innerHTML =
-"OFF";
+    document.getElementById(
+    "status"
+    ).innerText =
+    "OFF";
 
-document.getElementById(
-"status"
-).style.color =
-"red";
+    document.getElementById(
+    "status"
+    ).style.color =
+    "red";
 
-if(fanAction)
-{
-fanAction.stop();
-}
+    if(fanAction)
+    {
+        fanAction.stop();
+    }
 }
 
-}
-);
+});
 
 /* LOOP */
 
 const clock =
 new THREE.Clock();
 
-function animate()
-{
+function animate(){
+
 requestAnimationFrame(
 animate
 );
@@ -357,6 +365,7 @@ renderer.render(
 scene,
 camera
 );
+
 }
 
 animate();
@@ -365,10 +374,10 @@ animate();
 
 window.addEventListener(
 'resize',
-function(){
+()=>{
 
 camera.aspect =
-window.innerWidth/
+window.innerWidth /
 window.innerHeight;
 
 camera.updateProjectionMatrix();
